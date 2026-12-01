@@ -6,6 +6,7 @@ dependencies:
   flutter:
     sdk: flutter
 flutter:
+  uses-material-design: true
   fonts:
     - family: Fieldnote Sans
       fonts:
