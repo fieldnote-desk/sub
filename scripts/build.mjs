@@ -1,0 +1,55 @@
+import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { build } from 'esbuild';
+import { stringify } from 'yaml';
+
+const meta = JSON.parse(await fs.readFile('rules/provider-meta.json', 'utf8'));
+const providers = await Promise.all(Object.entries(meta.sources).map(async ([name, source]) => {
+  const response = await fetch(source.url, { redirect: 'error', signal: AbortSignal.timeout(45000) });
+  if (!response.ok) throw new Error('Rule snapshot download failed: ' + name);
+  const data = Buffer.from(await response.arrayBuffer());
+  if (createHash('sha256').update(data).digest('hex') !== source.sha256) {
+    throw new Error('Rule snapshot checksum mismatch: ' + name);
+  }
+  const classical = [], rule = {};
+  function add(key, value) { (rule[key] ??= []).push(value); }
+  for (const line of data.toString('utf8').split(/\r?\n/)) {
+    const value = line.trim();
+    if (!value || value.startsWith('#')) continue;
+    if (name === 'cn_ip') {
+      add('ip_cidr', value);
+      classical.push((value.includes(':') ? 'IP-CIDR6' : 'IP-CIDR') + ',' + value + ',no-resolve');
+    } else if (value.startsWith('+.')) {
+      add('domain_suffix', value.slice(2));
+      classical.push('DOMAIN-SUFFIX,' + value.slice(2));
+    } else if (value.includes('*')) {
+      const escaped = value.split('*').map(part =>
+        [...part].map(char => '.*+?^${}()|[]\\'.includes(char) ? '\\' + char : char).join(''),
+      );
+      const regex = '^' + escaped.join('.*') + '$';
+      add('domain_regex', regex);
+      classical.push('DOMAIN-REGEX,' + regex);
+    } else {
+      add('domain', value);
+      classical.push('DOMAIN,' + value);
+    }
+  }
+  return { name, rule, classical };
+}));
+await fs.writeFile('rules/providers-sing.txt', JSON.stringify(providers.map(p => ({
+  type: 'inline', tag: p.name, rules: [p.rule],
+}))));
+await fs.writeFile('rules/providers-mihomo.txt', stringify({
+  'rule-providers': Object.fromEntries(providers.map(p => [
+    p.name, { type: 'inline', behavior: 'classical', payload: p.classical },
+  ])),
+}, { lineWidth: 0 }));
+await build({
+  entryPoints: ['src/browser-worker.js'],
+  outfile: 'app/web/converter-worker.js',
+  platform: 'browser',
+  target: ['safari16', 'chrome105'],
+  bundle: true,
+  minify: true,
+  loader: { '.txt': 'text' },
+});
