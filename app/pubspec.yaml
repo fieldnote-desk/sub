@@ -1,0 +1,12 @@
+name: fieldnote_subscription_converter
+publish_to: none
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  fonts:
+    - family: Fieldnote Sans
+      fonts:
+        - asset: assets/FieldnoteSans.ttf
