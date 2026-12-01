@@ -1,0 +1,48 @@
+name: Publish subscription panel
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: subscription-pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:core
+      - run: pnpm test
+      - uses: actions/configure-pages@v5
+      - name: Build Flutter Web
+        env:
+          FLUTTER_SUPPRESS_ANALYTICS: 'true'
+        run: |
+          git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/sub-flutter"
+          export PATH="$RUNNER_TEMP/sub-flutter/bin:$PATH"
+          bash scripts/web-assets.sh
+          cd app
+          flutter pub get
+          flutter build web --release --base-href /sub/ --pwa-strategy=none --no-web-resources-cdn --no-pub
+          cp assets/OFL.txt build/web/font-license.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+      - uses: actions/deploy-pages@v4
+        id: deployment
