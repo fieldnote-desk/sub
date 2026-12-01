@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6faef">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171d15">
+  <meta name="description" content="在浏览器内合并订阅节点，为 Mihomo 和 sing-box 生成独立分流配置。">
+  <title>订阅转换面板</title>
+  <style>
+    html { background:#f6faef; color:#263022; font-family:system-ui,sans-serif }
+    @media (prefers-color-scheme: dark) { html { background:#171d15; color:#eef0ed } }
+    #loading { position:fixed; inset:0; display:grid; place-content:center; padding:24px; text-align:center }
+    #loading progress { width:180px; accent-color:#66952f }
+  </style>
+  <script src="browser.js" defer></script>
+  <script src="flutter_bootstrap.js" defer></script>
+</head>
+<body>
+  <main id="loading">
+    <h1>订阅转换面板</h1>
+    <p id="loading-status" role="status">正在打开面板…</p>
+    <progress aria-label="加载面板"></progress>
+    <noscript>请启用 JavaScript 后重新打开页面。</noscript>
+  </main>
+</body>
+</html>
