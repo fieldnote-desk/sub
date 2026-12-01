@@ -1,0 +1,27 @@
+{
+  "commit": "392a6fcbabfda5d4d4e3948e723aa29f312ba926",
+  "counts": {
+    "private_domain": 132,
+    "geolocation-!cn": 27249,
+    "cn_domain": 110177,
+    "cn_ip": 9735
+  },
+  "sources": {
+    "private_domain": {
+      "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/392a6fcbabfda5d4d4e3948e723aa29f312ba926/geo/geosite/private.list",
+      "sha256": "db9b2da8d7e90f09e183dcde096f72adaacd8de21e0f09d364b413085ecb7b57"
+    },
+    "geolocation-!cn": {
+      "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/392a6fcbabfda5d4d4e3948e723aa29f312ba926/geo/geosite/geolocation-!cn.list",
+      "sha256": "35b0e66b4cccf25558205ca77ff272b06df47a5e9da854086d4332dbbf084dc6"
+    },
+    "cn_domain": {
+      "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/392a6fcbabfda5d4d4e3948e723aa29f312ba926/geo/geosite/cn.list",
+      "sha256": "703c706f925afa756a404136ce2cbea856763969d241280ce55345519dc9332f"
+    },
+    "cn_ip": {
+      "url": "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/392a6fcbabfda5d4d4e3948e723aa29f312ba926/geo/geoip/cn.list",
+      "sha256": "cca8c16f24296acc2fee56f8b862d1924193bd3f33cdc4eeb14f6b3e077c939d"
+    }
+  }
+}
