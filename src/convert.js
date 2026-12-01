@@ -1,0 +1,68 @@
+import policy from '../rules/policy.json' with { type:'json' };
+import providers from '../rules/provider-meta.json' with { type:'json' };
+import singRules from '../rules/providers-sing.txt';
+import mihomoRules from '../rules/providers-mihomo.txt';
+import { requireSafe, SafeError } from './security.js';
+import { singNode } from './nodes.js';
+import { stringify } from 'yaml';
+export { policy, providers };
+export const mainProxy = '喵喵 - Nachoneko';
+export const baseGroups=[
+  {name:mainProxy,type:'select',proxies:['♻️ 自动选择'],'include-all':true,'default-selected':'♻️ 自动选择'},
+  {name:'♻️ 自动选择',type:'url-test','include-all':true,url:'https://www.gstatic.com/generate_204',interval:3600,tolerance:50,lazy:false}
+];
+export function matcher(s) {
+  if(!s)return null;const insensitive=s.startsWith('(?i)');
+  try{return new RegExp(insensitive?s.slice(4):s,insensitive?'i':'');}catch{throw new SafeError('POLICY_REGEX_INVALID');}
+}
+export function resolveGroups(nodes, model=policy) {
+  const specs=[...baseGroups,...model.groups]; const reserved=new Set(['DIRECT','REJECT',...specs.map(g=>g.name)]);
+  const names=new Set();for(const n of nodes) {requireSafe(!reserved.has(n.name)&&!names.has(n.name),'NODE_NAME_COLLISION');names.add(n.name);}
+  requireSafe(nodes.length>0 && nodes.length<=2000,'NODE_COUNT_INVALID');
+  return specs.map(g=>{
+    const include=matcher(g.filter),exclude=matcher(g['exclude-filter']);
+    const candidates=g['include-all']?nodes.filter(n=>(!include||include.test(n.name))&&(!exclude||!exclude.test(n.name))&&!(g['exclude-type']||'').split('|').includes(n.type)).map(n=>n.name):[];
+    const followMain = g.type === 'select' && g.name !== mainProxy ? [mainProxy] : [];
+    const members=[...new Set([...(g.proxies||[]),...followMain,...candidates])];
+    // Refuse the whole new configuration rather than invent an unsafe fallback.
+    requireSafe(members.length>0,'GROUP_HAS_NO_ELIGIBLE_NODES');
+    return {...g,members,eligible:candidates.length};
+  });
+}
+export function routeRule(s) {
+  if(s==='AND,((DST-PORT,443),(NETWORK,UDP)),REJECT')return {type:'logical',mode:'and',rules:[{port:443},{network:'udp'}],action:'reject'};
+  const [type,value,target,...rest]=s.split(',');
+  const action=t=>t==='REJECT'?{action:'reject'}:{action:'route',outbound:t};
+  if(type==='MATCH')return {...action(value)};
+  const f={'DOMAIN':'domain','DOMAIN-SUFFIX':'domain_suffix','DOMAIN-KEYWORD':'domain_keyword','IP-CIDR':'ip_cidr','IP-CIDR6':'ip_cidr','RULE-SET':'rule_set'}[type];
+  requireSafe(f&&target&&rest.every(x=>x==='no-resolve'),'UNSUPPORTED_RULE');
+  return {[f]:[value],...action(target)};
+}
+export function singbox(nodes,groups=resolveGroups(nodes),includeProviders=true) {
+  const outbounds=groups.map(g=>g.type==='select'?{type:'selector',tag:g.name,outbounds:g.members,default:g['default-selected']||g.members[0]}:{type:'urltest',tag:g.name,outbounds:g.members,url:g.url,interval:g.interval+'s',tolerance:g.tolerance,idle_timeout:'8760h'});
+  return {
+    log:{disabled:true},
+    dns:{servers:[{type:'https',tag:'dns-direct',server:'223.5.5.5',server_port:443,path:'/dns-query',tls:{enabled:true,server_name:'dns.alidns.com'}},{type:'https',tag:'dns-proxy',server:'1.1.1.1',server_port:443,path:'/dns-query',detour:'喵喵 - Nachoneko',tls:{enabled:true,server_name:'cloudflare-dns.com'}}],rules:[{rule_set:['private_domain','cn_domain'],action:'route',server:'dns-direct'}],final:'dns-proxy'},
+    inbounds:[{type:'tun',tag:'tun-in',address:['172.19.0.1/30','fdfe:dcba:9876::1/126'],auto_route:true,strict_route:true,stack:'mixed'}],
+    outbounds:[...outbounds,...nodes.map(singNode),{type:'direct',tag:'DIRECT'}],
+    route:{auto_detect_interface:true,default_domain_resolver:{server:'dns-direct',strategy:'prefer_ipv4'},
+      // These two technical actions do not change the attachment's routing order.
+      rules:[{action:'sniff'},{protocol:'dns',action:'hijack-dns'},...policy.rules.filter(s=>!s.startsWith('MATCH,')).map(routeRule)],
+      rule_set:includeProviders?JSON.parse(singRules):[],
+      final:policy.rules.at(-1).split(',')[1]}
+  };
+}
+export function mihomo(nodes,groups=resolveGroups(nodes)) {
+  const config={'mixed-port':7890,'allow-lan':false,'bind-address':'127.0.0.1',mode:'rule','log-level':'silent',ipv6:true,
+    dns:{enable:true,'listen':'127.0.0.1:1053','enhanced-mode':'redir-host','respect-rules':true,'default-nameserver':['223.5.5.5'],'proxy-server-nameserver':['https://dns.alidns.com/dns-query'],nameserver:['https://cloudflare-dns.com/dns-query'],'nameserver-policy':{'rule-set:private_domain,cn_domain':['https://dns.alidns.com/dns-query']}},
+    profile:{'store-selected':false,'store-fake-ip':false},
+    proxies:nodes,
+    'proxy-groups':groups.map(g=>{const p={name:g.name,type:g.type,proxies:[...g.members]};if(g.type==='url-test')for(const k of ['url','interval','tolerance','lazy','expected-status'])if(g[k]!==undefined)p[k]=g[k];if(g['default-selected'])p.proxies=[g['default-selected'],...p.proxies.filter(x=>x!==g['default-selected'])];return p;}),
+    'rule-providers':{},rules:policy.rules};
+  return stringify(config,{lineWidth:0,aliasDuplicateObjects:false}).replace('rule-providers: {}\n',mihomoRules);
+}
+export function compile(nodes,format) {
+  const groups=resolveGroups(nodes);requireSafe(['sing-box','mihomo'].includes(format),'FORMAT_INVALID');
+  const body=format==='sing-box'?JSON.stringify(singbox(nodes,groups,false)).replace('"rule_set":[]','"rule_set":'+singRules):mihomo(nodes,groups);
+  return {body,summary:{nodes:nodes.length,rules:policy.rules.length,groups:groups.map(g=>({name:g.name,eligible:g.eligible,members:g.members.length}))}};
+}
