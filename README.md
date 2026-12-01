@@ -1,0 +1,26 @@
+# 订阅转换面板
+
+[打开面板](https://fieldnote-desk.github.io/sub/)
+
+Flutter Web 在浏览器内生成并下载 `mihomo.yaml` 和 `sing-box.json`。网页跟随系统明暗主题，使用新闻简报同款青柠绿。无需登录或运行 Codespaces。
+
+- 支持粘贴 HTTPS 订阅链接、选择原订阅文件、粘贴订阅内容和补充手动节点。链接读取须经订阅商的跨站访问许可，失败时可以直接导入文件。
+- YAML、JSON、Base64 和常见节点链接使用同一个转换器。转换和下载均在本机浏览器处理，订阅内容不提交仓库或转换服务器。
+- Trading212、Spotify、AI、Telegram 和 Financial 的手选组均可选择「喵喵 - Nachoneko」跟随主代理。自动组保留原筛选，缺少符合条件的节点时报告错误。
+- Copilot 走 AI Select，Bing 走主代理组。原分流规则保留相对顺序，上游订阅只提供节点。
+
+## 构建
+
+需要 Node.js 22、pnpm 和 Flutter 3.50.1。以下命令在 Bash 中执行。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:core
+pnpm test
+bash scripts/web-assets.sh
+cd app
+flutter pub get
+flutter build web --release --base-href /sub/ --pwa-strategy=none --no-web-resources-cdn
+```
+
+GitHub Actions 将 `app/build/web` 发布到 GitHub Pages。转换器构建时按固定提交与 SHA-256 下载公开规则快照，生成的配置内嵌规则。原数据来源与许可证见 `rules/provider-meta.json` 和 `licenses/`。字体许可证见 `app/assets/OFL.txt`。

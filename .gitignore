@@ -1,0 +1,9 @@
+node_modules/
+app/build/
+app/.dart_tool/
+app/.flutter-plugins*
+app/web/converter-worker.js
+app/assets/FieldnoteSans.ttf
+rules/providers-*.txt
+.env*
+*.log
